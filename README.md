@@ -44,18 +44,37 @@ app/src/main/
 
 仓库带 GitHub Actions 工作流（`.github/workflows/build.yml`）：每次 push 到 main，或手动触发 Actions，都会在云端编译出 APK 并作为 Artifact 提供下载。在 Actions 页面下载 `earscope-debug-apk` 即可安装。
 
-## 协议逆向进展（对 base.apk 的静态分析）
+## 协议破解（真机抓包验证，已完整还原视频流）
 
-对原厂 JesHome APK 做了静态分析，得到以下确定线索：
+在 root 的 Android 手机上用内置 tcpdump 抓取原厂 App（`com.js.jshome`）与设备的通信，
+从 45MB pcap 中完整还原了视频流协议，并成功把 2353 帧重组为可正常显示的 JPEG 图片。
 
-- 设备热点默认网关：`192.168.10.123`（备选 `192.168.0.123`）
-- 原生库 `libjescamera.so` / `libmlcamera-2.5.so` 内置 ffmpeg，支持 **RTSP / H.264 / MJPEG / YUYV** 视频格式
-- 固件内置示例拉流地址：`rtsp://10.10.10.254:554/live`
-- 命令魔数 `0x9999`，命令常量族：
-  `CMD_SET_LAMP`（灯光）、`CMD_SET_CAMERA_RESOLUTION`（分辨率）、`CMD_SET_VIDEO_FORMAT`（视频格式）、`CMD_SET_AP` / `CMD_SET_STA`（WiFi 模式）、`CMD_SET_WIFI_NAME` / `CMD_SET_WIFI_PASSWORD`（改 WiFi 名/密码）、`CMD_SET_REBOOT` / `CMD_SET_SHUTDOWN`（重启/关机）、`CMD_GET_BATTERY`（电量）、`CMD_GET_MAC` 等
-- JNI 命令入口：`nativeCmdSetToothCleanLed`（灯光）、`nativeCmdSetLevel`、`nativeCmdSetChannel`、`nativeCmdSetPassword` 等 40 余个
-- 命令调用中出现数值 `50000`（超时或端口）和 `154`
+### 确认的协议细节
 
-本工程据此实现了 `DeviceProbe`：连接设备热点后自动探测常见网关、端口（80/8080/554/8888/50000）和 MJPEG 路径。若设备使用标准 MJPEG 流，可直接接入播放。`buildCommand()` 给出了基于 `0x9999` 魔数的私有命令帧雏形。
+- 设备热点网关：`192.168.0.123`（实测；静态分析推测的 `192.168.10.123` 未出现）
+- **视频通道**：UDP 端口 **8031**，设备 → 手机单向推流
+  - 每包 = 24 字节头 + JPEG 分片；典型分片 1460 字节
+  - 帧头：`66 [type] 01 01 .. .. 80 02 e0 01 [seq_lo][seq_hi] .. .. .. .. .. ..`
+    - `byte0` 固定 `0x66`
+    - `byte1` 帧类型：`0x01` 帧开始 / `0x03` 帧数据 / `0x02` 帧结束
+    - `byte8-9` = `0x0280`（640），`byte10-11` = `0x01e0`（480）：视频分辨率 640×480
+    - `byte12-13`：分片序号
+  - 从偏移 24 起的 payload 拼接后是一帧完整 JPEG（`FF D8 FF DB ... FF D9`）
+  - 实测约 16 fps，每帧 15–18KB
+- **心跳**：手机 → 设备 UDP 8031，24 字节 `99 99 01 00` + 20×`00`（魔数 `0x9999`），周期性发送以维持视频流
+- **设备发现**：UDP 50000，24/88 字节广播帧，同样以 `99 99 17 10 ...` 开头
+- DNS 端口 53 的 `connectivitycheck.gstatic.com` 是 Android 联网检测，与协议无关
 
-**边界说明**：私有视频流的具体字节格式编码在原生库内部，静态分析无法得到完整帧结构。要真正对接私有协议，需要在手机上抓包（连接热点后用抓包工具记录 App 与设备间的 UDP/TCP 数据），据此还原帧头、校验和字段名。这一步需要一台真实设备和抓包数据。
+### 本工程的实现
+
+`MjpegReceiver.java` 用原生 `DatagramSocket` 接收 UDP 8031 流，按 `0x01/0x03/0x02` 帧类型
+重组 JPEG，解析 SOF0 标记取宽高，通过 JS 桥 `window.onDeviceFrame(dataUrl,w,h)` 推给 WebView 显示。
+分享同一 socket 周期性发送 `0x9999` 心跳。界面「设备 WiFi」页填入设备 IP（默认 `192.168.0.123`）
+点连接即可看实时画面、拍照。
+
+### 静态分析补充线索（对 base.apk）
+
+原生库 `libjescamera.so` 内置 ffmpeg，另有命令常量族 `CMD_SET_LAMP`、`CMD_SET_CAMERA_RESOLUTION`、
+`CMD_SET_VIDEO_FORMAT`、`CMD_SET_AP/STA`、`CMD_GET_BATTERY` 等；JNI 入口 `nativeCmdSetToothCleanLed` 等。
+摄像头控制命令（灯光/拍照/分辨率）的具体字节尚未在抓包中捕获到（点击按钮时设备未回命令包），
+`MjpegReceiver.sendCommand()` 保留了基于 `0x9999` 魔数的通用命令构造，待后续抓包补全。
