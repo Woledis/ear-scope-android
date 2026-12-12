@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
+    <!-- 设备直连：UDP 8031 接收 MJPEG 视频流 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- 相册写入：Android 10 以下保存照片需要 -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"

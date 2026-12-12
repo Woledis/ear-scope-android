@@ -42,6 +42,32 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private ValueCallback<Uri[]> filePathCallback;
+    private MjpegReceiver mjpeg;
+
+    /** 把设备实时帧推给网页: window.onDeviceFrame(dataUrl) */
+    private void pushFrame(final byte[] jpeg, final int w, final int h) {
+        web.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String b64 = Base64.encodeToString(jpeg, Base64.NO_WRAP);
+                    web.evaluateJavascript("javascript:window.onDeviceFrame && window.onDeviceFrame('data:image/jpeg;base64," + b64 + "'," + w + "," + h + ")", null);
+                } catch (Exception ignored) {}
+            }
+        });
+    }
+
+    private void pushStatus(final String msg) {
+        web.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    String safe = msg.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+                    web.evaluateJavascript("javascript:window.onDeviceStatus && window.onDeviceStatus('" + safe + "')", null);
+                } catch (Exception ignored) {}
+            }
+        });
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -161,6 +187,43 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** 启动设备 MJPEG 直连。ip 为设备热点网关(默认 192.168.0.123) */
+        @JavascriptInterface
+        public void startMjpeg(final String ip) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (mjpeg != null && mjpeg.isRunning()) mjpeg.stop();
+                        mjpeg = new MjpegReceiver(new MjpegReceiver.FrameCallback() {
+                            @Override public void onFrame(byte[] jpeg, int width, int height) {
+                                pushFrame(jpeg, width, height);
+                            }
+                            @Override public void onStatus(String status) {
+                                pushStatus(status);
+                            }
+                        });
+                        String host = (ip == null || ip.trim().isEmpty()) ? "192.168.0.123" : ip.trim();
+                        mjpeg.start(host, 56182);
+                    } catch (Exception e) {
+                        pushStatus("启动失败: " + e.getMessage());
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopMjpeg() {
+            if (mjpeg != null) { mjpeg.stop(); mjpeg = null; }
+            pushStatus("已断开设备");
+        }
+
+        /** 发送设备控制命令(cmd/value 为命令码与参数) */
+        @JavascriptInterface
+        public void sendDeviceCmd(final int cmd, final int value) {
+            if (mjpeg != null) mjpeg.sendCommand(cmd, value);
+        }
+
         /** 探测设备（异步），结果回调 window.onProbeResult(json) */
         @JavascriptInterface
         public void probeDevice() {
@@ -221,6 +284,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (mjpeg != null) { mjpeg.stop(); mjpeg = null; }
         if (web != null) {
             ViewGroup parent = (ViewGroup) web.getParent();
             if (parent != null) parent.removeView(web);

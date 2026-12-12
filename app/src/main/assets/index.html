@@ -24,8 +24,8 @@
   .dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(5,150,105,.12)}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
   .screen{position:relative;aspect-ratio:16/10;background:#0b0f16;display:grid;place-items:center;overflow:hidden}
-  .screen video,.screen canvas{width:100%;height:100%;object-fit:cover;display:none;transform-origin:center center}
-  .screen video.show,.screen canvas.show{display:block}
+  .screen video,.screen canvas,.screen img.device{width:100%;height:100%;object-fit:contain;display:none;transform-origin:center center}
+  .screen video.show,.screen canvas.show,.screen img.device.show{display:block}
   .lamp{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,rgba(255,246,214,.16),transparent 58%);opacity:0;transition:opacity .2s}
   .screen.lit .lamp{opacity:1}
   .badge{position:absolute;left:12px;top:12px;background:rgba(10,15,25,.62);color:#fff;font-size:10px;padding:5px 9px;border-radius:7px}
@@ -93,6 +93,7 @@
       <canvas id="demo" class="show"></canvas>
       <video id="live" playsinline muted></video>
       <video id="fileVideo" playsinline muted></video>
+      <img id="deviceView" class="device" alt="设备实时画面">
       <div class="lamp"></div>
       <div class="badge" id="badge">演示模式 · 960×600</div>
       <div class="rec" id="recBadge"><i></i><span id="recTime">00:00</span></div>
@@ -131,13 +132,15 @@
       <button class="btn wide" id="playToggle">暂停 / 播放</button>
     </div>
     <div class="pane" id="pane-wifi">
-      <label>设备热点名称（SSID）</label>
-      <input class="inp" id="ssid" placeholder="JesHome-P1-xxxx" value="JesHome-P1-xxxx">
-      <label>WiFi 密码</label>
-      <input class="inp" id="pwd" type="password" placeholder="通常为 12345678">
-      <button class="btn primary wide" id="wifiBtn">连接设备热点</button>
-      <button class="btn wide" id="probeBtn">探测设备并尝试直连</button>
-      <div class="note" id="probeNote">原厂 App 通过私有协议接收耳勺画面。本版本内置设备探测：连接热点后点击上方按钮，会尝试标准 MJPEG 视频流直连；若设备使用私有流协议，则需要真机抓包后才能完整对接。</div>
+      <label>设备 IP（热点网关）</label>
+      <input class="inp" id="deviceIp" placeholder="192.168.0.123" value="192.168.0.123">
+      <button class="btn primary wide" id="wifiBtn">连接设备 · 开始看画面</button>
+      <button class="btn wide" id="stopWifiBtn" style="margin-top:8px">断开设备</button>
+      <div class="note" id="deviceStatus" style="margin-top:12px">先在系统 WiFi 里连上耳勺热点（JesHome-P1-xxxx / MZ endoscope-xxx），再点上方按钮。协议已通过真机抓包破解：UDP 8031 端口 MJPEG 视频流。</div>
+      <div class="mini" style="margin-top:10px">
+        <button class="btn" data-cmd="light">灯光</button>
+        <button class="btn" data-cmd="photo">拍照</button>
+      </div>
     </div>
     <div class="sep"></div>
     <h2>安全提示</h2>
@@ -157,7 +160,8 @@
 (function(){
   "use strict";
   var $=function(id){return document.getElementById(id)};
-  var demo=$('demo'),live=$('live'),fileVideo=$('fileVideo'),screen=$('screen'),dctx=demo.getContext('2d');
+  var demo=$('demo'),live=$('live'),fileVideo=$('fileVideo'),deviceView=$('deviceView'),screen=$('screen'),dctx=demo.getContext('2d');
+  var VIEWS=[demo,live,fileVideo,deviceView];
   var state={mode:'demo',bright:100,zoom:100,mirror:false,rotate:0,light:true,recording:false,items:[],recTimer:null,recStart:0,rec:null,chunks:[]};
   var demoRAF=null,t=0;
 
@@ -188,11 +192,11 @@
   }
   function startDemo(){cancelAnimationFrame(demoRAF);drawDemo();showOnly(demo)}
 
-  function showOnly(el){[demo,live,fileVideo].forEach(function(x){x.classList.toggle('show',x===el)})}
+  function showOnly(el){VIEWS.forEach(function(x){x.classList.toggle('show',x===el)})}
   function applyView(){
     var b=state.light?state.bright:Math.round(state.bright*.45);
     var tr='scale('+(state.zoom/100)+') '+(state.mirror?'scaleX(-1) ':'')+'rotate('+state.rotate+'deg)';
-    [demo,live,fileVideo].forEach(function(el){el.style.transform=tr;el.style.filter='brightness('+b+'%)'});
+    VIEWS.forEach(function(el){el.style.transform=tr;el.style.filter='brightness('+b+'%)'});
     screen.classList.toggle('lit',state.light);
     $('mirrorBtn').classList.toggle('active',state.mirror);
     $('lightBtn').classList.toggle('active',state.light);
@@ -215,7 +219,11 @@
       if(fileVideo.src){setStatus('本地视频',true);$('badge').textContent='本地视频 · 回看';$('hint').style.display='none'}
       else{startDemo();setStatus('等待选择视频',false);$('hint').textContent='点击上方「选择视频」载入本地视频';$('hint').style.display='block'}
     }
-    if(mode==='wifi'){setStatus('设备热点未连接',false);$('hint').style.display='block';$('hint').textContent='原厂私有协议暂不支持网页直连，可用演示 / 摄像头 / 本地视频体验'}
+    if(mode==='wifi'){
+      cancelAnimationFrame(demoRAF);stopCamera();fileVideo.pause();
+      if(deviceView.src){showOnly(deviceView);setStatus('设备画面',true);$('badge').textContent='耳勺设备 · 实时';$('hint').style.display='none'}
+      else{startDemo();setStatus('设备未连接',false);$('hint').textContent='连上耳勺热点后，点击右侧「连接设备 · 开始看画面」';$('hint').style.display='block'}
+    }
     applyView();
   }
   document.querySelectorAll('.tab').forEach(function(b){b.addEventListener('click',function(){setMode(b.dataset.mode)})});
@@ -234,25 +242,47 @@
     fileVideo.play().then(function(){setMode('file');toast('已载入：'+f.name)}).catch(function(){toast('该视频格式无法播放')});
   });
   $('playToggle').addEventListener('click',function(){if(fileVideo.paused)fileVideo.play();else fileVideo.pause()});
+  function hasBridge(){return window.AndroidBridge&&window.AndroidBridge.startMjpeg}
   $('wifiBtn').addEventListener('click',function(){
-    var s=$('ssid').value.trim();if(!s){toast('请输入热点名称');return}
-    try{localStorage.setItem('ear_scope_ssid',s)}catch(e){}
-    toast('已保存热点信息；请点击「探测设备并尝试直连」');
+    var ip=$('deviceIp').value.trim()||'192.168.0.123';
+    if(!hasBridge()){toast('请在 App 内使用设备直连');return}
+    try{localStorage.setItem('ear_scope_ip',ip)}catch(e){}
+    $('deviceStatus').textContent='正在连接 '+ip+' · UDP 8031 …';
+    AndroidBridge.startMjpeg(ip);
+    setMode('wifi');toast('正在接入设备画面');
   });
-  $('probeBtn').addEventListener('click',function(){
-    if(!window.AndroidBridge||!window.AndroidBridge.probeDevice){toast('请在 App 内使用设备探测');return}
-    $('probeNote').textContent='正在探测设备（约 3-8 秒）…';
-    AndroidBridge.probeDevice();
+  $('stopWifiBtn').addEventListener('click',function(){
+    if(hasBridge())AndroidBridge.stopMjpeg();
+    deviceView.src='';$('deviceStatus').textContent='已断开设备';setMode('wifi');toast('已断开');
   });
-  window.onProbeResult=function(r){
-    if(!r||!r.ok){$('probeNote').textContent='未发现设备。请先打开耳勺电源，并确认手机已连接到设备 WiFi 热点。';toast('未发现设备');return}
-    $('probeNote').textContent='已发现设备 '+r.host+'（'+r.detail+'）';
-    if(r.url){
-      fileVideo.src=r.url;fileVideo.loop=true;fileVideo.muted=true;
-      fileVideo.play().then(function(){setMode('file');toast('设备视频流已接入')}).catch(function(){toast('视频流地址已找到，但播放失败')});
-    }else{ toast('发现设备端口 '+r.port+'，需抓包确定私有流协议'); }
+  document.querySelectorAll('[data-cmd]').forEach(function(b){
+    b.addEventListener('click',function(){
+      if(!hasBridge()){toast('请在 App 内控制设备');return}
+      var c=b.getAttribute('data-cmd');
+      if(c==='light')AndroidBridge.sendDeviceCmd(1,1);
+      if(c==='photo')AndroidBridge.sendDeviceCmd(2,0);
+      toast('已发送'+(c==='light'?'灯光':'拍照')+'命令');
+    });
+  });
+  // 原生层推来的实时 JPEG 帧
+  var lastFrame=0;
+  window.onDeviceFrame=function(dataUrl,w,h){
+    var now=Date.now();
+    if(now-lastFrame<33)return;  // 限制约 30fps
+    lastFrame=now;
+    deviceView.src=dataUrl;
+    if(state.mode==='wifi'&&!deviceView.classList.contains('show'))showOnly(deviceView);
+    if(state.mode==='wifi'){
+      $('badge').textContent='耳勺设备 · '+(w||640)+'×'+(h||480);
+      setStatus('设备画面',true);
+    }
   };
-  try{var sv=localStorage.getItem('ear_scope_ssid');if(sv)$('ssid').value=sv}catch(e){}
+  window.onDeviceStatus=function(msg){
+    $('deviceStatus').textContent=msg;
+    if(msg.indexOf('正在接收')>=0)toast('设备已连接，正在播放');
+    if(msg.indexOf('失败')>=0||msg.indexOf('断开')>=0)setStatus('设备未连接',false);
+  };
+  try{var sv=localStorage.getItem('ear_scope_ip');if(sv)$('deviceIp').value=sv}catch(e){}
 
   $('bright').addEventListener('input',function(){state.bright=+this.value;applyView()});
   $('zoom').addEventListener('input',function(){state.zoom=+this.value;applyView()});
@@ -260,9 +290,14 @@
   $('rotateBtn').addEventListener('click',function(){state.rotate=(state.rotate+90)%360;applyView()});
   $('lightBtn').addEventListener('click',function(){state.light=!state.light;applyView()});
 
-  function sourceEl(){return state.mode==='camera'&&live.srcObject?live:(state.mode==='file'&&fileVideo.src?fileVideo:demo)}
+  function sourceEl(){
+    if(state.mode==='wifi'&&deviceView.src)return deviceView;
+    if(state.mode==='camera'&&live.srcObject)return live;
+    if(state.mode==='file'&&fileVideo.src)return fileVideo;
+    return demo;
+  }
   function captureCanvas(){
-    var src=sourceEl(),sw=src.videoWidth||src.width||960,sh=src.videoHeight||src.height||600;
+    var src=sourceEl(),sw=src.videoWidth||src.naturalWidth||src.width||960,sh=src.videoHeight||src.naturalHeight||src.height||600;
     var scale=Math.min(1,960/sw),w=Math.round(sw*scale),h=Math.round(sh*scale);
     var c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');
     var b=state.light?state.bright:Math.round(state.bright*.45);
