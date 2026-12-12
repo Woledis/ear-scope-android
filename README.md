@@ -40,6 +40,22 @@ app/src/main/
 - 摄像头权限在首次使用时申请；拒绝后仍可使用演示画面与本地视频。
 - 本工具仅用于个人日常观察，不作医疗诊断用途；单次使用建议不超过 30 分钟，避免深入耳道或触碰鼓膜。
 
-## 直连设备
+## 自动编译
 
-如需真正连接 JesHome / MZ Endoscope 类设备，需要私有视频流协议资料（原生库 `libjescamera.so` 内有相关命令实现）。拿到协议后可在 `MainActivity` 中用原生Socket接收并渲染视频流，替换掉当前的演示画面源。
+仓库带 GitHub Actions 工作流（`.github/workflows/build.yml`）：每次 push 到 main，或手动触发 Actions，都会在云端编译出 APK 并作为 Artifact 提供下载。在 Actions 页面下载 `earscope-debug-apk` 即可安装。
+
+## 协议逆向进展（对 base.apk 的静态分析）
+
+对原厂 JesHome APK 做了静态分析，得到以下确定线索：
+
+- 设备热点默认网关：`192.168.10.123`（备选 `192.168.0.123`）
+- 原生库 `libjescamera.so` / `libmlcamera-2.5.so` 内置 ffmpeg，支持 **RTSP / H.264 / MJPEG / YUYV** 视频格式
+- 固件内置示例拉流地址：`rtsp://10.10.10.254:554/live`
+- 命令魔数 `0x9999`，命令常量族：
+  `CMD_SET_LAMP`（灯光）、`CMD_SET_CAMERA_RESOLUTION`（分辨率）、`CMD_SET_VIDEO_FORMAT`（视频格式）、`CMD_SET_AP` / `CMD_SET_STA`（WiFi 模式）、`CMD_SET_WIFI_NAME` / `CMD_SET_WIFI_PASSWORD`（改 WiFi 名/密码）、`CMD_SET_REBOOT` / `CMD_SET_SHUTDOWN`（重启/关机）、`CMD_GET_BATTERY`（电量）、`CMD_GET_MAC` 等
+- JNI 命令入口：`nativeCmdSetToothCleanLed`（灯光）、`nativeCmdSetLevel`、`nativeCmdSetChannel`、`nativeCmdSetPassword` 等 40 余个
+- 命令调用中出现数值 `50000`（超时或端口）和 `154`
+
+本工程据此实现了 `DeviceProbe`：连接设备热点后自动探测常见网关、端口（80/8080/554/8888/50000）和 MJPEG 路径。若设备使用标准 MJPEG 流，可直接接入播放。`buildCommand()` 给出了基于 `0x9999` 魔数的私有命令帧雏形。
+
+**边界说明**：私有视频流的具体字节格式编码在原生库内部，静态分析无法得到完整帧结构。要真正对接私有协议，需要在手机上抓包（连接热点后用抓包工具记录 App 与设备间的 UDP/TCP 数据），据此还原帧头、校验和字段名。这一步需要一台真实设备和抓包数据。

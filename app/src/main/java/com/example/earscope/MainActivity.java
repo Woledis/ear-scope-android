@@ -160,6 +160,28 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        /** 探测设备（异步），结果回调 window.onProbeResult(json) */
+        @JavascriptInterface
+        public void probeDevice() {
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    final DeviceProbe.Result r = DeviceProbe.probe();
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            String json = r == null
+                                    ? "{\"ok\":false}"
+                                    : "{\"ok\":true,\"host\":\"" + r.host + "\",\"url\":\""
+                                            + (r.url == null ? "" : r.url) + "\",\"port\":" + r.port
+                                            + ",\"detail\":\"" + r.detail + "\"}";
+                            web.evaluateJavascript("javascript:window.onProbeResult && window.onProbeResult(" + json + ")", null);
+                        }
+                    });
+                }
+            }).start();
+        }
     }
 
     private String stamp() {

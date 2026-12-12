@@ -136,7 +136,8 @@
       <label>WiFi 密码</label>
       <input class="inp" id="pwd" type="password" placeholder="通常为 12345678">
       <button class="btn primary wide" id="wifiBtn">连接设备热点</button>
-      <div class="note">原厂 App 通过私有协议接收耳勺画面，本简洁版无法直接解码该协议。如需直连设备，需要提供设备的协议资料。</div>
+      <button class="btn wide" id="probeBtn">探测设备并尝试直连</button>
+      <div class="note" id="probeNote">原厂 App 通过私有协议接收耳勺画面。本版本内置设备探测：连接热点后点击上方按钮，会尝试标准 MJPEG 视频流直连；若设备使用私有流协议，则需要真机抓包后才能完整对接。</div>
     </div>
     <div class="sep"></div>
     <h2>安全提示</h2>
@@ -236,8 +237,21 @@
   $('wifiBtn').addEventListener('click',function(){
     var s=$('ssid').value.trim();if(!s){toast('请输入热点名称');return}
     try{localStorage.setItem('ear_scope_ssid',s)}catch(e){}
-    toast('已保存热点信息；本简洁版暂不支持原厂私有协议直连');
+    toast('已保存热点信息；请点击「探测设备并尝试直连」');
   });
+  $('probeBtn').addEventListener('click',function(){
+    if(!window.AndroidBridge||!window.AndroidBridge.probeDevice){toast('请在 App 内使用设备探测');return}
+    $('probeNote').textContent='正在探测设备（约 3-8 秒）…';
+    AndroidBridge.probeDevice();
+  });
+  window.onProbeResult=function(r){
+    if(!r||!r.ok){$('probeNote').textContent='未发现设备。请先打开耳勺电源，并确认手机已连接到设备 WiFi 热点。';toast('未发现设备');return}
+    $('probeNote').textContent='已发现设备 '+r.host+'（'+r.detail+'）';
+    if(r.url){
+      fileVideo.src=r.url;fileVideo.loop=true;fileVideo.muted=true;
+      fileVideo.play().then(function(){setMode('file');toast('设备视频流已接入')}).catch(function(){toast('视频流地址已找到，但播放失败')});
+    }else{ toast('发现设备端口 '+r.port+'，需抓包确定私有流协议'); }
+  };
   try{var sv=localStorage.getItem('ear_scope_ssid');if(sv)$('ssid').value=sv}catch(e){}
 
   $('bright').addEventListener('input',function(){state.bright=+this.value;applyView()});
