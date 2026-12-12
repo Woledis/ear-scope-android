@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>耳镜助手 · 简洁版</title>
+<style>
+  :root{
+    --bg:#f4f6fa;--card:#fff;--line:#e6eaf1;--text:#1f2937;--muted:#7b8596;
+    --blue:#2563eb;--blue2:#0ea5e9;--red:#dc2626;--green:#059669;
+    --shadow:0 1px 3px rgba(16,24,40,.06),0 6px 20px rgba(16,24,40,.05);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);line-height:1.5;-webkit-tap-highlight-color:transparent}
+  .wrap{max-width:720px;margin:0 auto;padding:14px 12px 40px}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;gap:10px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--blue),var(--blue2));display:grid;place-items:center;color:#fff}
+  .logo svg{width:20px;height:20px}
+  h1{font-size:17px;font-weight:700}
+  .sub{font-size:11px;color:var(--muted)}
+  .status{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 11px}
+  .dot{width:7px;height:7px;border-radius:50%;background:#cbd5e1}
+  .dot.on{background:var(--green);box-shadow:0 0 0 3px rgba(5,150,105,.12)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+  .screen{position:relative;aspect-ratio:16/10;background:#0b0f16;display:grid;place-items:center;overflow:hidden}
+  .screen video,.screen canvas{width:100%;height:100%;object-fit:cover;display:none;transform-origin:center center}
+  .screen video.show,.screen canvas.show{display:block}
+  .lamp{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 45%,rgba(255,246,214,.16),transparent 58%);opacity:0;transition:opacity .2s}
+  .screen.lit .lamp{opacity:1}
+  .badge{position:absolute;left:12px;top:12px;background:rgba(10,15,25,.62);color:#fff;font-size:10px;padding:5px 9px;border-radius:7px}
+  .rec{position:absolute;right:12px;top:12px;display:none;align-items:center;gap:6px;background:rgba(220,38,38,.92);color:#fff;font-size:11px;padding:5px 9px;border-radius:7px;font-variant-numeric:tabular-nums}
+  .rec.show{display:flex}
+  .rec i{width:7px;height:7px;border-radius:50%;background:#fff;animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .hint{position:absolute;left:0;right:0;bottom:12px;text-align:center;color:rgba(255,255,255,.8);font-size:11px;text-shadow:0 1px 3px #000;pointer-events:none;padding:0 14px}
+  .toolbar{display:flex;align-items:center;gap:10px;padding:12px 14px;flex-wrap:wrap;border-top:1px solid var(--line)}
+  .field{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted)}
+  input[type=range]{width:90px;accent-color:var(--blue)}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 10px;font-size:12px;color:var(--text);cursor:pointer;font-family:inherit;transition:.15s}
+  .btn:hover{border-color:#bfd0f5;background:#eff5ff}
+  .btn.active{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  .actions{display:flex;align-items:center;justify-content:center;gap:20px;padding:2px 14px 16px}
+  .shutter{width:52px;height:52px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px var(--line),0 3px 12px rgba(16,24,40,.15);background:var(--blue);cursor:pointer;flex:none}
+  .shutter.recording{background:var(--red)}
+  .tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;background:#f1f4f9;padding:4px;border-radius:10px;margin-bottom:12px}
+  .tab{border:0;background:transparent;border-radius:7px;padding:9px 4px;font-size:12px;color:var(--muted);cursor:pointer;font-family:inherit}
+  .tab.active{background:#fff;color:var(--blue);font-weight:600;box-shadow:0 1px 3px rgba(16,24,40,.08)}
+  .panel{padding:14px;margin-top:12px}
+  .panel h2{font-size:13px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:7px}
+  .panel h2::before{content:"";width:3px;height:13px;border-radius:2px;background:var(--blue)}
+  .pane{display:none}.pane.active{display:block}
+  label{display:block;font-size:11px;color:var(--muted);margin:9px 0 5px}
+  .inp{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px 10px;font-size:13px;font-family:inherit;outline:none;color:var(--text)}
+  .inp:focus{border-color:var(--blue)}
+  .note{font-size:11px;color:var(--muted);line-height:1.7;background:#f8fafc;border:1px dashed var(--line);border-radius:9px;padding:9px 10px;margin-top:11px}
+  .wide{width:100%;margin-top:11px}
+  .filebox{border:1px dashed #cbd5e1;border-radius:10px;padding:16px 10px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer}
+  .sep{height:1px;background:var(--line);margin:14px 0}
+  .gallery{padding:14px;margin-top:12px}
+  .ghead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .ghead h2{font-size:13px;font-weight:700}
+  .ghead span{font-size:10px;color:var(--muted)}
+  .items{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+  .item{border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#fafbfc}
+  .item img,.item video{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#0b0f16;cursor:pointer}
+  .meta{font-size:10px;color:var(--muted);padding:6px 8px;display:flex;justify-content:space-between;align-items:center}
+  .meta button{border:0;background:none;color:var(--muted);cursor:pointer;font-size:11px;font-family:inherit;padding:0 2px}
+  .meta button:hover{color:var(--red)}
+  .tag{font-size:10px;background:#eef2f7;color:#64748b;border-radius:4px;padding:1px 5px}
+  .empty{grid-column:1/-1;text-align:center;padding:26px 8px;color:#a2acbb;font-size:12px}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;font-size:12px;padding:10px 15px;border-radius:9px;opacity:0;transition:.25s;z-index:50;max-width:80vw;text-align:center}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .modal{position:fixed;inset:0;background:rgba(8,12,20,.9);display:none;place-items:center;z-index:40;padding:16px}
+  .modal.show{display:grid}
+  .modal video,.modal img{max-width:94vw;max-height:82vh;border-radius:10px;background:#000}
+  .close{position:absolute;top:18px;right:20px;color:#fff;background:rgba(255,255,255,.14);border:0;width:34px;height:34px;border-radius:50%;cursor:pointer;font-size:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M19.1 4.9l-2.8 2.8M7.7 16.3l-2.8 2.8"/></svg></div>
+      <div><h1>耳镜助手 · 简洁版</h1><div class="sub">看画面 · 拍照 · 录像 · 回看</div></div>
+    </div>
+    <div class="status"><span class="dot" id="dot"></span><span id="statusText">演示画面</span></div>
+  </header>
+
+  <div class="card">
+    <div class="screen lit" id="screen">
+      <canvas id="demo" class="show"></canvas>
+      <video id="live" playsinline muted></video>
+      <video id="fileVideo" playsinline muted></video>
+      <div class="lamp"></div>
+      <div class="badge" id="badge">演示模式 · 960×600</div>
+      <div class="rec" id="recBadge"><i></i><span id="recTime">00:00</span></div>
+      <div class="hint" id="hint">演示画面为模拟效果，切换到摄像头或本地视频即可拍摄真实内容</div>
+    </div>
+    <div class="toolbar">
+      <div class="field">亮度<input type="range" id="bright" min="40" max="180" value="100"></div>
+      <div class="field">缩放<input type="range" id="zoom" min="100" max="220" value="100"></div>
+      <button class="btn" id="mirrorBtn">镜像</button>
+      <button class="btn" id="rotateBtn">旋转 0°</button>
+      <button class="btn active" id="lightBtn">灯光 开</button>
+    </div>
+    <div class="actions">
+      <button class="btn" id="openFileSmall">选择视频</button>
+      <button class="shutter" id="shutter" title="拍照"></button>
+      <button class="btn" id="recordBtn">● 录像</button>
+    </div>
+  </div>
+
+  <div class="card panel">
+    <h2>画面来源</h2>
+    <div class="tabs">
+      <button class="tab active" data-mode="demo">演示画面</button>
+      <button class="tab" data-mode="camera">本机摄像头</button>
+      <button class="tab" data-mode="file">本地视频</button>
+      <button class="tab" data-mode="wifi">设备 WiFi</button>
+    </div>
+    <div class="pane active" id="pane-demo"><div class="note">无需设备即可体验界面与拍摄操作，画面为程序生成的模拟内窥视图。</div></div>
+    <div class="pane" id="pane-camera">
+      <div class="note">使用手机摄像头作为画面源，首次使用会请求摄像头权限。</div>
+      <button class="btn primary wide" id="startCam">开启摄像头</button>
+    </div>
+    <div class="pane" id="pane-file">
+      <div class="filebox" id="fileBox">点击选择本地视频文件<br><span style="font-size:11px">支持 mp4 / webm / mov</span></div>
+      <input type="file" id="fileInput" accept="video/*" hidden>
+      <button class="btn wide" id="playToggle">暂停 / 播放</button>
+    </div>
+    <div class="pane" id="pane-wifi">
+      <label>设备热点名称（SSID）</label>
+      <input class="inp" id="ssid" placeholder="JesHome-P1-xxxx" value="JesHome-P1-xxxx">
+      <label>WiFi 密码</label>
+      <input class="inp" id="pwd" type="password" placeholder="通常为 12345678">
+      <button class="btn primary wide" id="wifiBtn">连接设备热点</button>
+      <div class="note">原厂 App 通过私有协议接收耳勺画面，本简洁版无法直接解码该协议。如需直连设备，需要提供设备的协议资料。</div>
+    </div>
+    <div class="sep"></div>
+    <h2>安全提示</h2>
+    <div class="note" style="margin-top:0">单次使用建议不超过 30 分钟；不要深入耳道或触碰鼓膜；使用前后请清洁镜头避免交叉感染。本工具仅用于个人日常观察，不作医疗诊断用途。</div>
+  </div>
+
+  <div class="card gallery">
+    <div class="ghead"><h2>相册</h2><span id="count">共 0 项</span></div>
+    <div class="items" id="items"><div class="empty">还没有照片或录像，点击上方白色按钮开始拍摄</div></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><button class="close" id="closeModal">×</button><div id="modalBody"></div></div>
+
+<script>
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id)};
+  var demo=$('demo'),live=$('live'),fileVideo=$('fileVideo'),screen=$('screen'),dctx=demo.getContext('2d');
+  var state={mode:'demo',bright:100,zoom:100,mirror:false,rotate:0,light:true,recording:false,items:[],recTimer:null,recStart:0,rec:null,chunks:[]};
+  var demoRAF=null,t=0;
+
+  function toast(msg){var el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(function(){el.classList.remove('show')},2600)}
+  function setStatus(text,on){$('statusText').textContent=text;$('dot').classList.toggle('on',!!on)}
+
+  function sizeDemo(){if(demo.width!==960||demo.height!==600){demo.width=960;demo.height=600}}
+  function drawDemo(){
+    sizeDemo();t+=0.008;
+    var w=demo.width,h=demo.height,cx=w/2,cy=h/2;
+    var g=dctx.createRadialGradient(cx,cy,20,cx,cy,h*.8);
+    g.addColorStop(0,'#c98a83');g.addColorStop(.35,'#8e4f53');g.addColorStop(.75,'#3a2029');g.addColorStop(1,'#100c12');
+    dctx.fillStyle=g;dctx.fillRect(0,0,w,h);
+    for(var i=0;i<7;i++){
+      var a=i*.9+t*(.35+i*.04),r=h*(.30+i*.055);
+      dctx.beginPath();dctx.ellipse(cx+Math.cos(a)*w*.13,cy+Math.sin(a*.8)*h*.11,r*(1.1+.05*Math.sin(t*2+i)),r*.78,a*.2,0,Math.PI*2);
+      dctx.fillStyle='rgba('+(150+i*8)+','+(82+i*4)+','+(88+i*3)+','+(.10+.02*Math.sin(t+i))+')';dctx.fill();
+    }
+    var core=dctx.createRadialGradient(cx,cy,4,cx,cy,h*.34);
+    core.addColorStop(0,'rgba(40,18,28,.92)');core.addColorStop(.55,'rgba(48,24,34,.55)');core.addColorStop(1,'rgba(30,16,24,0)');
+    dctx.fillStyle=core;dctx.beginPath();dctx.arc(cx,cy,h*.34,0,Math.PI*2);dctx.fill();
+    for(var j=0;j<46;j++){
+      var sx=(j*137.5+t*40*(1+j%3))%w,sy=(j*89.3+Math.sin(t+j)*18+h)%h;
+      dctx.beginPath();dctx.arc(sx,sy,(j%4)*.6+.8,0,Math.PI*2);
+      dctx.fillStyle='rgba(255,228,210,'+(.05+.06*Math.abs(Math.sin(t*2+j)))+')';dctx.fill();
+    }
+    demoRAF=requestAnimationFrame(drawDemo);
+  }
+  function startDemo(){cancelAnimationFrame(demoRAF);drawDemo();showOnly(demo)}
+
+  function showOnly(el){[demo,live,fileVideo].forEach(function(x){x.classList.toggle('show',x===el)})}
+  function applyView(){
+    var b=state.light?state.bright:Math.round(state.bright*.45);
+    var tr='scale('+(state.zoom/100)+') '+(state.mirror?'scaleX(-1) ':'')+'rotate('+state.rotate+'deg)';
+    [demo,live,fileVideo].forEach(function(el){el.style.transform=tr;el.style.filter='brightness('+b+'%)'});
+    screen.classList.toggle('lit',state.light);
+    $('mirrorBtn').classList.toggle('active',state.mirror);
+    $('lightBtn').classList.toggle('active',state.light);
+    $('lightBtn').textContent='灯光 '+(state.light?'开':'关');
+    $('rotateBtn').textContent='旋转 '+state.rotate+'°';
+  }
+  function stopCamera(){try{live.srcObject.getTracks().forEach(function(tr){tr.stop()})}catch(e){}live.srcObject=null}
+  function setMode(mode){
+    state.mode=mode;
+    document.querySelectorAll('.tab').forEach(function(b){b.classList.toggle('active',b.dataset.mode===mode)});
+    document.querySelectorAll('.pane').forEach(function(p){p.classList.toggle('active',p.id==='pane-'+mode)});
+    if(mode==='demo'){stopCamera();fileVideo.pause();startDemo();setStatus('演示画面',false);$('badge').textContent='演示模式 · 960×600';$('hint').style.display='block'}
+    if(mode==='camera'){
+      cancelAnimationFrame(demoRAF);
+      if(live.srcObject){showOnly(live);setStatus('摄像头已连接',true);$('badge').textContent='本机摄像头 · 实时';$('hint').style.display='none'}
+      else{startDemo();setStatus('等待开启摄像头',false);$('hint').textContent='点击右侧「开启摄像头」以启用真实画面';$('hint').style.display='block'}
+    }
+    if(mode==='file'){
+      cancelAnimationFrame(demoRAF);stopCamera();showOnly(fileVideo);
+      if(fileVideo.src){setStatus('本地视频',true);$('badge').textContent='本地视频 · 回看';$('hint').style.display='none'}
+      else{startDemo();setStatus('等待选择视频',false);$('hint').textContent='点击上方「选择视频」载入本地视频';$('hint').style.display='block'}
+    }
+    if(mode==='wifi'){setStatus('设备热点未连接',false);$('hint').style.display='block';$('hint').textContent='原厂私有协议暂不支持网页直连，可用演示 / 摄像头 / 本地视频体验'}
+    applyView();
+  }
+  document.querySelectorAll('.tab').forEach(function(b){b.addEventListener('click',function(){setMode(b.dataset.mode)})});
+
+  $('startCam').addEventListener('click',function(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('当前环境不支持摄像头');return}
+    navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(s){
+      stopCamera();live.srcObject=s;live.play();showOnly(live);setMode('camera');toast('摄像头已开启');
+    }).catch(function(){toast('摄像头权限被拒绝或设备被占用')});
+  });
+  $('fileBox').addEventListener('click',function(){$('fileInput').click()});
+  $('openFileSmall').addEventListener('click',function(){$('fileInput').click()});
+  $('fileInput').addEventListener('change',function(e){
+    var f=e.target.files[0];if(!f)return;
+    fileVideo.src=URL.createObjectURL(f);fileVideo.loop=true;fileVideo.muted=true;
+    fileVideo.play().then(function(){setMode('file');toast('已载入：'+f.name)}).catch(function(){toast('该视频格式无法播放')});
+  });
+  $('playToggle').addEventListener('click',function(){if(fileVideo.paused)fileVideo.play();else fileVideo.pause()});
+  $('wifiBtn').addEventListener('click',function(){
+    var s=$('ssid').value.trim();if(!s){toast('请输入热点名称');return}
+    try{localStorage.setItem('ear_scope_ssid',s)}catch(e){}
+    toast('已保存热点信息；本简洁版暂不支持原厂私有协议直连');
+  });
+  try{var sv=localStorage.getItem('ear_scope_ssid');if(sv)$('ssid').value=sv}catch(e){}
+
+  $('bright').addEventListener('input',function(){state.bright=+this.value;applyView()});
+  $('zoom').addEventListener('input',function(){state.zoom=+this.value;applyView()});
+  $('mirrorBtn').addEventListener('click',function(){state.mirror=!state.mirror;applyView()});
+  $('rotateBtn').addEventListener('click',function(){state.rotate=(state.rotate+90)%360;applyView()});
+  $('lightBtn').addEventListener('click',function(){state.light=!state.light;applyView()});
+
+  function sourceEl(){return state.mode==='camera'&&live.srcObject?live:(state.mode==='file'&&fileVideo.src?fileVideo:demo)}
+  function captureCanvas(){
+    var src=sourceEl(),sw=src.videoWidth||src.width||960,sh=src.videoHeight||src.height||600;
+    var scale=Math.min(1,960/sw),w=Math.round(sw*scale),h=Math.round(sh*scale);
+    var c=document.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');
+    var b=state.light?state.bright:Math.round(state.bright*.45);
+    x.filter='brightness('+b+'%)';x.translate(w/2,h/2);x.rotate(state.rotate*Math.PI/180);
+    if(state.mirror)x.scale(-1,1);x.scale(state.zoom/100,state.zoom/100);
+    try{x.drawImage(src,-w/2,-h/2,w,h)}catch(e){}
+    return c;
+  }
+  $('shutter').addEventListener('click',function(){
+    var data=captureCanvas().toDataURL('image/jpeg',.78);
+    state.items.unshift({type:'photo',url:data,time:new Date(),key:'p'+Date.now()});
+    renderItems();flash();toast('照片已保存至相册');
+    try{
+      var arr=JSON.parse(localStorage.getItem('ear_scope_photos')||'[]');
+      var img=new Image();
+      img.onload=function(){
+        var c=document.createElement('canvas');c.width=480;c.height=Math.round(480*img.height/img.width);
+        c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+        arr.push({url:c.toDataURL('image/jpeg',.5),t:Date.now()});
+        try{localStorage.setItem('ear_scope_photos',JSON.stringify(arr.slice(-20)))}catch(e){}
+      };
+      img.src=data;
+    }catch(e){}
+  });
+  function flash(){var f=document.createElement('div');f.style.cssText='position:absolute;inset:0;background:#fff;opacity:.75;pointer-events:none;transition:opacity .18s;z-index:5';screen.appendChild(f);setTimeout(function(){f.style.opacity='0'},40);setTimeout(function(){f.remove()},240)}
+
+  function streamOf(){var src=sourceEl();try{if(src===demo)return demo.captureStream(30);if(src.captureStream)return src.captureStream(30)}catch(e){}return live.srcObject}
+  function fmt(ms){var s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+  $('recordBtn').addEventListener('click',function(){
+    if(state.recording){if(state.rec&&state.rec.state!=='inactive')state.rec.stop();return}
+    var st=streamOf();if(!st){toast('没有可录制的画面');return}
+    var mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';
+    try{
+      state.rec=new MediaRecorder(st,{mimeType:mime});state.chunks=[];
+      state.rec.ondataavailable=function(e){if(e.data.size)state.chunks.push(e.data)};
+      state.rec.onstop=function(){
+        var blob=new Blob(state.chunks,{type:'video/webm'});
+        state.items.unshift({type:'video',url:URL.createObjectURL(blob),time:new Date(),key:'v'+Date.now()});
+        renderItems();toast('录像已保存（本次会话有效）');
+      };
+      state.rec.start(200);state.recording=true;state.recStart=Date.now();
+      $('recordBtn').textContent='■ 停止录像';$('recordBtn').classList.add('active');
+      $('shutter').classList.add('recording');$('recBadge').classList.add('show');
+      state.recTimer=setInterval(function(){$('recTime').textContent=fmt(Date.now()-state.recStart)},500);
+    }catch(e){toast('当前环境不支持录像')}
+  });
+
+  function renderItems(){
+    var box=$('items');
+    if(!state.items.length){box.innerHTML='<div class="empty">还没有照片或录像，点击上方白色按钮开始拍摄</div>';$('count').textContent='共 0 项';return}
+    box.innerHTML='';
+    state.items.forEach(function(it){
+      var d=document.createElement('div');d.className='item';
+      var m=document.createElement(it.type==='photo'?'img':'video');
+      m.src=it.url;if(it.type==='video'){m.muted=true}
+      m.onclick=function(){openModal(it)};
+      var meta=document.createElement('div');meta.className='meta';
+      var tm=document.createElement('span');tm.textContent=it.time.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'});
+      var right=document.createElement('span');
+      var tag=document.createElement('span');tag.className='tag';tag.textContent=it.type==='photo'?'照片':'录像';
+      var dl=document.createElement('button');dl.textContent='保存';dl.onclick=function(){
+        if(it.type==='photo'&&window.AndroidBridge&&window.AndroidBridge.savePhoto){AndroidBridge.savePhoto(it.url,'ear_'+it.key);return}
+        var a=document.createElement('a');a.href=it.url;a.download=(it.type==='photo'?'ear_':'video_')+it.key+(it.type==='photo'?'.jpg':'.webm');a.click()
+      };
+      var del=document.createElement('button');del.textContent='删除';del.onclick=function(){state.items=state.items.filter(function(x){return x.key!==it.key});renderItems()};
+      right.appendChild(tag);right.appendChild(dl);right.appendChild(del);
+      meta.appendChild(tm);meta.appendChild(right);d.appendChild(m);d.appendChild(meta);box.appendChild(d);
+    });
+    $('count').textContent='共 '+state.items.length+' 项';
+  }
+  function openModal(it){
+    $('modalBody').innerHTML='';
+    var m=document.createElement(it.type==='photo'?'img':'video');m.src=it.url;if(it.type==='video'){m.controls=true;m.autoplay=true}
+    $('modalBody').appendChild(m);$('modal').classList.add('show');
+  }
+  $('closeModal').addEventListener('click',function(){$('modalBody').innerHTML='';$('modal').classList.remove('show')});
+  $('modal').addEventListener('click',function(e){if(e.target===$('modal')){$('modalBody').innerHTML='';$('modal').classList.remove('show')}});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('modal').classList.contains('show')){$('modalBody').innerHTML='';$('modal').classList.remove('show')}});
+
+  applyView();setMode('demo');
+  try{
+    JSON.parse(localStorage.getItem('ear_scope_photos')||'[]').forEach(function(p){
+      state.items.push({type:'photo',url:p.url,time:new Date(p.t),key:'old'+p.t});
+    });
+    if(state.items.length)renderItems();
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
